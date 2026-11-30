@@ -527,7 +527,7 @@ select.select{
   const isLowEnd = (navigator.hardwareConcurrency || 4) <= 4 ||
     /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const DPR = Math.min(window.devicePixelRatio || 1, isLowEnd ? 1.25 : 2);
+  const DPR = Math.min(window.devicePixelRatio || 1, 3); // 提升手机端渲染分辨率（原限制 1.25 导致发糊）
 
   const DEFAULT_WISH = '亲爱的你：\n愿这个冬天，所有的等待都有回音。\n愿这棵小小的树，替我说一句——\n你值得被温柔照亮。';
 
@@ -608,7 +608,7 @@ select.select{
     const phone = innerWidth < 760;
     camera = new THREE.PerspectiveCamera(phone ? 52 : 44, innerWidth / innerHeight, 0.1, 260);
     if (phone) { orbit.rTarget = 13.2; orbit.radius = 13.2; }
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: !isLowEnd, alpha: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); // 始终开启抗锯齿
     renderer.setPixelRatio(DPR);
     renderer.setSize(innerWidth, innerHeight, false);
     renderer.outputEncoding = THREE.sRGBEncoding;
@@ -638,7 +638,7 @@ select.select{
     camera.fov = innerWidth < 760 ? 52 : 44;   // 横竖屏切换时同步调整视角
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight, false);
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isLowEnd ? 1.25 : 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 3)); // 横竖屏切换后保持高分辨率
   }
 
   function updateCamera() {
@@ -931,8 +931,9 @@ select.select{
   /* ---------- 6. 照片挂饰（Canvas 纹理 + 备注） ---------- */
   function makePhotoTexture(src, note) {
     const c = document.createElement('canvas');
-    c.width = 384; c.height = 320;
+    c.width = 768; c.height = 640; // 纹理超采样 2 倍，手机上看照片更清晰
     const ctx = c.getContext('2d');
+    ctx.scale(2, 2); // 保持原绘图坐标不变，实际以 2 倍分辨率绘制
     // 柔和圆角边框
     const round = (x, y, w, h, r) => {
       ctx.beginPath();
@@ -941,7 +942,7 @@ select.select{
       ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
     };
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 18;
+    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 36;
     ctx.fillStyle = '#fff4f7'; round(10, 10, 364, 300, 18); ctx.fill();
     ctx.shadowBlur = 0;
     ctx.strokeStyle = '#e9b79f'; ctx.lineWidth = 5; round(10, 10, 364, 300, 18); ctx.stroke();
@@ -967,7 +968,7 @@ select.select{
     // 先创建纹理再触发加载，避免图片同步解码时 onload 引用到未初始化的 tex
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = renderer ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1;
+    tex.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
     img.src = src;
     return tex;
   }
