@@ -223,6 +223,29 @@ select.select{
 }
 .overlay.show{display:flex;animation:fadeIn .25s ease}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* ========== 照片全屏查看 ========== */
+.photo-viewer{
+  position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+  padding:calc(56px + env(safe-area-inset-top,0px)) 16px calc(56px + env(safe-area-inset-bottom,0px));
+  background:rgba(10,3,18,.95);backdrop-filter:blur(12px);cursor:zoom-out;
+}
+.photo-viewer.show{display:flex;animation:fadeIn .22s ease}
+.photo-viewer img{
+  max-width:100%;max-height:100%;object-fit:contain;border-radius:14px;
+  box-shadow:0 24px 80px rgba(0,0,0,.65);cursor:default;
+}
+.photo-viewer-caption{
+  position:absolute;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  text-align:center;font-size:13px;letter-spacing:.04em;color:#ffe2cf;pointer-events:none;
+  text-shadow:0 2px 12px rgba(0,0,0,.8);
+}
+.photo-viewer-close{
+  position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));
+  width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.12);
+  color:#fff;font-size:23px;line-height:38px;z-index:2;
+}
+.photo-viewer-close:hover{background:rgba(255,255,255,.24)}
 .card{
   position:relative;width:min(430px,94vw);max-height:86vh;overflow-y:auto;
   border-radius:22px;padding:28px 26px;
@@ -459,7 +482,7 @@ select.select{
 <!-- 舞台底部提示 -->
 <div id="stageTips">
   <div class="gesture-hud" id="gestureHud"><span class="dot"></span><span id="gestureText">手势待机</span></div>
-  <div class="tip-line">拖拽旋转 · 滚轮 / 双指缩放 · 点击礼物盒拆开祝福</div>
+  <div class="tip-line">拖拽旋转 · 滚轮 / 双指缩放 · 点击礼物盒拆开祝福 · 点击照片全屏查看</div>
 </div>
 <!-- 摄像头手势小画面（本地预览，不上传） -->
 <canvas id="gestureCanvas" width="330" height="247"></canvas>
@@ -477,6 +500,13 @@ select.select{
       <button class="btn gold" id="wishMusicBtn">再听一遍</button>
     </div>
   </div>
+</div>
+
+<!-- 照片全屏查看：点空白处关闭 -->
+<div class="photo-viewer" id="photoViewer" role="dialog" aria-modal="true" aria-label="照片全屏查看">
+  <button class="photo-viewer-close" id="photoViewerClose" aria-label="关闭">×</button>
+  <img id="photoViewerImg" alt="树上的照片">
+  <div class="photo-viewer-caption" id="photoViewerCaption"></div>
 </div>
 
 <!-- 摄像头权限说明弹层 -->
@@ -1013,6 +1043,7 @@ select.select{
     addOrnament(mesh, scatter);
     addOrnament(line, scatter.clone().add(new THREE.Vector3(0, .42, 0)));
 
+    mesh.userData.photoItem = item; mesh.userData.isPhoto = true; // 供点击全屏查看识别
     item.texture = tex; item.mesh = mesh; item.line = line;
     item.base = base; item.scatter = scatter;
   }
@@ -1119,11 +1150,20 @@ select.select{
   }
 
   function handleTap(x, y) {
+    // 全屏查看已打开时忽略重复事件（pointerup 与 click 兜底会各触发一次）
+    if ($('#photoViewer').classList.contains('show')) return;
     pointer.x = (x / innerWidth) * 2 - 1;
     pointer.y = -(y / innerHeight) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(giftMeshes, false)[0];
-    if (hit) openWishCard();
+    // 照片与礼物盒同时参与射线检测，命中距离镜头更近的对象
+    const photoMeshes = state.photos.map(p => p.mesh).filter(Boolean);
+    const photoHit = raycaster.intersectObjects(photoMeshes, false)[0];
+    const giftHit = raycaster.intersectObjects(giftMeshes, false)[0];
+    if (photoHit && (!giftHit || photoHit.distance < giftHit.distance)) {
+      openPhotoViewer(photoHit.object.userData.photoItem);
+      return;
+    }
+    if (giftHit) openWishCard();
   }
 
   /* ---------- 9. MediaPipe 手势：张手 / 握拳 / 画圈 ---------- */
@@ -1365,6 +1405,16 @@ select.select{
     requestAnimationFrame(() => { el.style.transition = 'opacity .5s'; el.style.opacity = '1'; });
   }
   function closeWishCard() { $('#wishOverlay').classList.remove('show'); }
+
+  /* ---------- 11.5 照片全屏查看 ---------- */
+  function openPhotoViewer(item) {
+    if (!item || !item.src) return;
+    $('#photoViewerImg').src = item.src;                 // 使用原图，不用小尺寸挂饰纹理
+    $('#photoViewerImg').alt = item.note || '树上的照片';
+    $('#photoViewerCaption').textContent = item.note ? '—— ' + item.note : '点击空白处关闭';
+    $('#photoViewer').classList.add('show');
+  }
+  function closePhotoViewer() { $('#photoViewer').classList.remove('show'); }
 
   /* ---------- 12. 照片上传与列表 ---------- */
   const MAX_PHOTOS = 12;
@@ -1662,8 +1712,12 @@ select.select{
     // 祝福卡
     $('#wishClose').onclick = $('#wishCloseBtn').onclick = closeWishCard;
     $('#wishOverlay').addEventListener('click', (e) => { if (e.target === $('#wishOverlay')) closeWishCard(); });
+    // 照片全屏查看：点空白处、关闭按钮或 Esc 均可取消
+    $('#photoViewerClose').onclick = closePhotoViewer;
+    $('#photoViewer').addEventListener('click', closePhotoViewer);
+    $('#photoViewerImg').addEventListener('click', (e) => e.stopPropagation()); // 点照片本身不关闭
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeWishCard(); $('#cameraOverlay').classList.remove('show'); }
+      if (e.key === 'Escape') { closeWishCard(); closePhotoViewer(); $('#cameraOverlay').classList.remove('show'); }
     });
 
     // 自动播放尝试：被浏览器拦截时等首次交互再播放
