@@ -1732,6 +1732,16 @@ select.select{
     // 分享链接优先于本地存储，这样朋友打开看到的是你分享的那棵树
     const fromShare = loadFromHash(); // JIA 版：即使没有 hash 也使用固化的自定义数据
     if (!fromShare) loadLocal();
+
+    // JIA 定制版：预置 12 张照片（随页面一起发布，打开即挂在树上，无需手动上传）
+    const JIA_PHOTOS = [
+      'photos/photo01.jpg','photos/photo02.jpg','photos/photo03.jpg',
+      'photos/photo04.jpg','photos/photo05.jpg','photos/photo06.jpg',
+      'photos/photo07.jpg','photos/photo08.jpg','photos/photo09.jpg',
+      'photos/photo10.jpg','photos/photo11.jpg','photos/photo12.jpg'
+    ];
+    state.photos = JIA_PHOTOS.map((src, i) => ({ id: 'jia' + i, src: src, note: '' }));
+
     buildColorChips();
     syncControls();
     $('#wishInput').value = state.wish;
