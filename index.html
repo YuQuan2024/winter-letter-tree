@@ -614,7 +614,7 @@ select.select{
         ballColor: state.ballColor, lightColor: state.lightColor,
         glow: state.glow, twinkle: state.twinkle, stars: state.stars, height: state.height
       };
-      localStorage.setItem('winter-letter-tree', JSON.stringify(data));
+      localStorage.setItem('winter-letter-tree-main', JSON.stringify(data)); // 与 JIA 定制版隔离，避免读到定制照片与落款
     } catch (e) {
       // 隐私模式或容量超限时静默降级，不影响使用
     }
@@ -1575,7 +1575,7 @@ select.select{
 
   function loadLocal() {
     try {
-      const raw = localStorage.getItem('winter-letter-tree');
+      const raw = localStorage.getItem('winter-letter-tree-main'); // 通用模板只读自己的存储，不加载 JIA 的定制数据
       if (!raw) return;
       const d = JSON.parse(raw);
       state.wish = d.wish || state.wish;
